@@ -177,34 +177,33 @@ export class OrdersService {
 
   // Customer cancels their order
   async cancelOrder(userId: string, orderId: string): Promise<Order> {
+    // 1. Find the order regardless of status
+    // (We REMOVED "status: 'pending'" from this query so we can find shipped orders too)
     const order = await this.orderRepository.findOne({
-      where: { id: orderId, user: { id: userId } }, // Ensure ownership
-      relations: ['items', 'items.product'], // Load items to restore stock
+      where: { id: orderId, user: { id: userId } },
+      relations: ['items', 'items.product'],
     });
 
     if (!order) {
-      throw new NotFoundException('Order not found'); // Error if order does not exist
+      throw new NotFoundException('Order not found');
     }
 
-    // Only pending orders can be cancelled
+    // 2. Check status manually and throw 400 if invalid
     if (order.status !== 'pending') {
-      throw new BadRequestException(
-        'Cannot cancel order that is already processed',
-      );
+      throw new BadRequestException('Cannot cancel an order that is already processed or shipped');
     }
 
-    order.status = 'cancelled'; // Update status
-    const savedOrder = await this.orderRepository.save(order); // Save changes
-
-    // Restore stock for each product in the order
+    // 3. Restore Stock
     for (const item of order.items) {
       if (item.product) {
-        item.product.stockQuantity += item.quantity; // Re-add quantity back to stock
+        item.product.stockQuantity += item.quantity;
         await this.productRepository.save(item.product);
       }
     }
 
-    return savedOrder; // Return cancelled order
+    // 4. Update Status
+    order.status = 'cancelled';
+    return this.orderRepository.save(order);
   }
 
   // Private helper: send email when order status changes

@@ -9,6 +9,8 @@ import { Cart } from './cart.entity';
 import { CartItem } from './cart-item.entity';
 import { ProductsService } from 'src/products/products.service';
 import { UsersService } from 'src/users/users.service';
+import { AddItemDto } from './dto/add-item.dto'; // Ensure this is imported too
+import { User } from 'src/users/user.entity'; // <--- ADD THIS IMPORT
 
 @Injectable()
 export class CartService {
@@ -59,31 +61,53 @@ export class CartService {
   }
 
   // Add a product to the cart (or increase quantity if it already exists)
-  async addItemToCart(userId: string, productId: string, quantity: number) {
-    const cart = await this.getOrCreateCart(userId);
+  async addItemToCart(user: User, addItemDto: AddItemDto): Promise<Cart> {
+    const { productId, quantity } = addItemDto;
+    const product = await this.productsService.findOne(productId); // Ensure you have this method
+    if (!product) throw new NotFoundException('Product not found');
 
-    const product = await this.productsService.findOneById(productId);
-    if (!product) {
-      throw new NotFoundException('Product not found');
+    // --- ADD THIS CHECK ---
+    if (product.stockQuantity < quantity) {
+      throw new BadRequestException(
+        `Not enough stock. Available: ${product.stockQuantity}`,
+      );
+    }
+    // ----------------------
+
+    let cart = await this.cartRepository.findOne({
+      where: { user: { id: user.id } },
+      relations: ['items', 'items.product'],
+    });
+
+    if (!cart) {
+      cart = this.cartRepository.create({ user, items: [] });
+      await this.cartRepository.save(cart);
     }
 
-    // Find item in cart
-    let cartItem = cart.items.find((item) => item.product.id === productId);
+    const existingItem = cart.items.find(
+      (item) => item.product.id === productId,
+    );
 
-    if (cartItem) {
-      // Increase quantity
-      cartItem.quantity += quantity;
+    if (existingItem) {
+      // --- ALSO CHECK STOCK FOR UPDATE ---
+      if (product.stockQuantity < existingItem.quantity + quantity) {
+        throw new BadRequestException(
+          `Not enough stock. Available: ${product.stockQuantity}`,
+        );
+      }
+      existingItem.quantity += quantity;
+      // -----------------------------------
+      await this.cartItemRepository.save(existingItem);
     } else {
-      // Add new cart item
-      cartItem = this.cartItemRepository.create({
+      const newItem = this.cartItemRepository.create({
         cart,
         product,
         quantity,
       });
+      await this.cartItemRepository.save(newItem);
     }
 
-    await this.cartItemRepository.save(cartItem);
-    return this.getCart(userId);
+    return this.getCart(user.id);
   }
 
   // Update the quantity of a specific item in the cart

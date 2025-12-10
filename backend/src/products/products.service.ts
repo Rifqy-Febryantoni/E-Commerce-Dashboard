@@ -100,6 +100,16 @@ export class ProductsService {
     return this.productsRepository.findOne({ where: { id } });
   }
 
+  async findOne(id: string): Promise<Product> {
+    // ✅ FIX: Use 'productsRepository' (plural) to match constructor
+    const product = await this.productsRepository.findOne({
+      where: { id },
+      relations: ['images'],
+    });
+    if (!product) throw new NotFoundException('Product not found');
+    return product;
+  }
+
   // Update a product's details and optionally add new images
   async update(
     id: string,

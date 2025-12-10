@@ -1,15 +1,12 @@
-import { IsInt, IsNotEmpty, IsUUID, Min } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsUUID, Min } from 'class-validator';
 
 export class AddItemDto {
-  // The product ID must be a valid UUID format
-  @IsUUID()
-  // Product ID cannot be empty
   @IsNotEmpty()
+  @IsUUID()
   productId: string;
 
-  // Quantity must be an integer number
-  @IsInt()
-  // Minimum quantity is 1 (cannot add zero or negative amount)
+  @IsNotEmpty()
+  @IsNumber()
   @Min(1)
   quantity: number;
 }

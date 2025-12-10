@@ -25,6 +25,18 @@ import { UpdateProductDto } from './dto/update-product.dto';
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
+  // 1. Search/Filter (Keep this first)
+  @Get()
+  findAll(@Query() filterDto: GetProductsFilterDto) {
+    return this.productsService.findAll(filterDto);
+  }
+
+  // 2. ADD THIS: Get One By ID
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.productsService.findOne(id);
+  }
+
   // --- CREATE NEW PRODUCT ---
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard) // Only authenticated users with valid JWT
@@ -44,13 +56,6 @@ export class ProductsController {
 
     // Call service to create the product and save images
     return this.productsService.create(createProductDto, imagePaths);
-  }
-
-  // --- GET ALL PRODUCTS WITH OPTIONAL FILTERS ---
-  @Get()
-  async findAll(@Query() filterDto: GetProductsFilterDto) {
-    // Use optional filters like category, search term, min/max price
-    return this.productsService.findAll(filterDto);
   }
 
   // --- UPDATE PRODUCT INFO ---
